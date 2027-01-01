@@ -74,6 +74,7 @@ BV=$(backup_ver)
 outdated() { [[ -n "$BV" && -n "$SV" && "$BV" != "$SV" ]]; }
 
 if [[ "$MODE" == "--check" ]]; then
+    [[ -d "$APP" ]] || exit 0   # no Spotify, nothing to patch
     if ! patched; then
         printf '%sspicetify:%s patch is gone — Spotify updated. Run %sUpdateSpicetify.sh%s\n' "$c_warn" "$c_0" "$c_b" "$c_0" >&2
         exit 1
