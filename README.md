@@ -118,6 +118,10 @@ the right command is plain `apply`. Picking between them is the whole job:
 | new Marketplace release, or `--force` | `apply` |
 | none of those | nothing |
 
+It refuses one state: Spotify updated but not opened since. spicetify records the build Spotify last
+*ran*, not the one installed, so patching too early saves the wrong version and every later repair
+fails. Open Spotify once, then run it again.
+
 The useful part is `--check`, wired into `.zshrc`:
 
 ```sh

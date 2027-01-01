@@ -25,6 +25,7 @@ CONFIG="$CFG_DIR/config-xpui.ini"
 MP_DIR="$CFG_DIR/CustomApps/marketplace"
 APP="/Applications/Spotify.app"
 XPUI="$APP/Contents/Resources/Apps/xpui"
+PREFS="$HOME/Library/Application Support/Spotify/prefs"
 export PATH="$PATH:$SPICE_DIR"
 
 MODE="${1:-}"
@@ -46,6 +47,8 @@ patched()     { [[ -d "$XPUI" ]]; }
 spotify_ver() { defaults read "$APP/Contents/Info.plist" CFBundleVersion 2>/dev/null; }
 # [Backup] version is e.g. 1.2.99.317.g9bd8c54d — compare the numeric part only.
 backup_ver()  { awk '/^\[Backup\]/{f=1} f&&/^version/{print $3; exit}' "$CONFIG" 2>/dev/null | cut -d. -f1-4; }
+# The build Spotify last ran, which can be older than the one installed.
+launched_ver() { grep '^app.last-launched-version=' "$PREFS" 2>/dev/null | cut -d'"' -f2 | cut -d. -f1-4; }
 spice_ver()   { "$SPICETIFY" -v 2>/dev/null | tr -d '[:space:]'; }
 # newer A B → true when A > B (semver-ish)
 newer()       { [[ "$1" != "$2" && "$(printf '%s\n%s\n' "$1" "$2" | sort -V | tail -1)" == "$1" ]]; }
@@ -184,6 +187,12 @@ if pgrep -x Spotify >/dev/null; then
     for _ in {1..20}; do pgrep -x Spotify >/dev/null || break; sleep 0.25; done
     pkill -x Spotify >/dev/null 2>&1 || true
 fi
+
+# spicetify stamps [Backup] with the build Spotify last ran. Patch a new build
+# before it has been opened and the stamp is wrong: after the next launch
+# spicetify refuses to back up, restore or apply.
+SV=$(spotify_ver) LV=$(launched_ver)
+[[ -z "$LV" || "$LV" == "$SV" ]] || die "Spotify $SV hasn't been opened yet — open it once, then run this again"
 
 S() { "$SPICETIFY" -n "$@"; }   # never let spicetify relaunch Spotify itself
 
