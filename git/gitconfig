@@ -1,3 +1,5 @@
+# Copying this? Put your own name and email here first, or your commits go out as me.
+# The gh path is Homebrew on Apple Silicon; on an Intel Mac it's /usr/local/bin/gh.
 [user]
 	name = TAZER
 	email = ajcoolx619@gmail.com
