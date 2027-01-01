@@ -93,19 +93,34 @@ spicetify backup apply
 Plain `apply` is not enough — the backup still points at the old build.
 
 `UpdateSpicetify.sh` wraps that, and decides *first* whether there is anything to do. Run bare, it
-compares the installed Spotify build against the `[Backup]` version in `config-xpui.ini` and checks
-the `xpui/` folder still exists. If both are fine it prints one line and exits without touching
-Spotify. `--force` reapplies anyway, for after a config change.
+compares the installed Spotify build against the `[Backup]` version in `config-xpui.ini`, checks the
+`xpui/` folder still exists, and asks GitHub for newer spicetify and Marketplace releases. If
+nothing needs changing it says so and exits without touching Spotify. Otherwise it downloads first,
+closes Spotify only for the patching, and reopens it only if it was open.
 
-That ordering matters. `spicetify backup apply` fails outright on a healthy install — you cannot
+| flag | does |
+|---|---|
+| *(none)* | upgrade spicetify and Marketplace if newer, repair the patch if it broke |
+| `--check` | report only, offline, silent when healthy |
+| `--force` | same as bare, but reapply even if nothing looks wrong, for after a config change |
+| `--offline` | skip GitHub, only repair the patch |
+| `--help` | print the flags |
+
+Deciding first matters. `spicetify backup apply` fails outright on a healthy install — you cannot
 back up over an already-patched Spotify, and it will tell you to restore first. So `backup apply`
-is only correct when Spotify has actually moved to a new build; the rest of the time the right
-command is plain `apply`. Picking between them is the whole job:
+is only correct when Spotify or spicetify has actually moved to a new build; the rest of the time
+the right command is plain `apply`. Picking between them is the whole job:
 
 | state | command |
 |---|---|
-| new Spotify build, or `xpui/` gone | `restore` if needed, then `backup apply` |
-| patch intact, versions match | `apply` — and only when asked |
+| new Spotify build, or `xpui/` gone | `clear`, then `backup apply` |
+| new spicetify release | `restore`, `clear`, swap the binary, then `backup apply` |
+| new Marketplace release, or `--force` | `apply` |
+| none of those | nothing |
+
+It refuses one state: Spotify updated but not opened since. spicetify records the build Spotify last
+*ran*, not the one installed, so patching too early saves the wrong version and every later repair
+fails. Open Spotify once, then run it again.
 
 The useful part is `--check`, wired into `.zshrc`:
 
@@ -113,9 +128,10 @@ The useful part is `--check`, wired into `.zshrc`:
 [[ -x "$HOME/UpdateSpicetify.sh" ]] && "$HOME/UpdateSpicetify.sh" --check
 ```
 
-It is one `stat`. The patch lives as an extracted `xpui/` folder and a Spotify update deletes it,
-so testing that one directory *is* the health check — no version parsing, no `defaults read`, no
-fork of spicetify itself. Silent when things are fine, one yellow line when they aren't.
+The patch lives as an extracted `xpui/` folder and a Spotify update deletes it, so the main test is
+whether that directory still exists. It also compares the installed build with the one the patch was
+built for, which costs one `defaults read` and one `awk`. No network, and it never runs spicetify.
+One yellow line when something is off, silent otherwise, including when Spotify isn't installed.
 
 Deliberately does **not** self-repair on startup. Reapplying takes ~20s and kills Spotify, and
 having a random new terminal tab do that mid-song is worse than the problem it solves. The warning
@@ -146,9 +162,13 @@ part. What the overrides undo:
 - **A stray `/`** that hung on its own line under the elapsed-time counter.
 
 Its `color.ini` carries the good schemes — `Kanagawa`, `TokyoNight`, `Gruvbox`, `RosePine`,
-`CatppuccinMocha`. Switching back is one line:
+`CatppuccinMocha`. Switching back means building the theme first. With the
+[theme pack](https://github.com/spicetify/spicetify-themes) in `~/.config/spicetify/Themes`, from the
+root of this repo:
 
 ```sh
+T=~/.config/spicetify/Themes && mkdir -p "$T/TextMinimal" && cp "$T/text/color.ini" "$T/TextMinimal/"
+cat "$T/text/user.css" spicetify/themes/TextMinimal/overrides.css > "$T/TextMinimal/user.css"
 spicetify config current_theme TextMinimal color_scheme Kanagawa && spicetify apply
 ```
 
